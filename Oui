@@ -105,7 +105,7 @@ void afficher(int generation) {
             if (grille[y][x] == 1)
                 printf("# ");
             else
-                printf("  ");
+                printf(". ");
         }
         printf("\n");
     }
