@@ -8,7 +8,10 @@
    - l'utilisateur choisit la taille reelle n x m (n, m <= MAX)
    - les bords sont "relies" (style Pac-Man) : on utilise le modulo,
      une cellule qui sort par la droite rentre par la gauche, etc.
-   - la simulation tourne en boucle toute seule (pas besoin d'Entree)
+   - la simulation tourne en boucle toute seule, sans limite de
+     generation (Ctrl+C pour arreter)
+   - le tableau reste fixe a l'ecran : on remonte juste le curseur
+     pour reecrire par-dessus (pas d'effacement, pas de defilement)
    ============================================================ */
 
 #define MAX 100         /* taille maximale de la map */
@@ -51,21 +54,24 @@ const char *canon[]      = { "........................#",
 const char **FORMES[5] = { bloc, clignotant, planeur, pulsar, canon };
 const char  *NOMS[5]   = { "Bloc", "Clignotant", "Planeur", "Pulsar", "Canon a planeurs" };
 
-/* --- affiche la map a l'ecran (# = vivante, . = morte) --- */
+/* --- affiche la map a l'ecran (# = vivante, . = morte) ---
+   le tableau reste au meme endroit : au lieu d'effacer l'ecran,
+   on remonte le curseur de n+2 lignes et on reecrit par-dessus */
 void afficher(int generation)
 {
     int i, j, vivantes = 0;
-    printf("\033[2J\033[H"); /* efface l'ecran : simple texte envoye par printf */
-    printf("=== JEU DE LA VIE === generation %d | map %d x %d | forme : %s\n",
+    if (generation > 0)
+        printf("\033[%dA", n + 2); /* remonte le curseur : meme position, pas de defilement */
+    printf("=== JEU DE LA VIE === generation %d | map %d x %d | forme : %s\033[K\n",
            generation, n, m, NOMS[forme]);
     for (i = 0; i < n; i++) {
         for (j = 0; j < m; j++) {
             putchar(map[i][j] ? '#' : '.');
             vivantes += map[i][j];
         }
-        putchar('\n');
+        printf("\033[K\n"); /* \033[K = efface la fin de ligne (simple texte) */
     }
-    printf("Cellules vivantes : %d\n", vivantes);
+    printf("Cellules vivantes : %d\033[K\n", vivantes);
 }
 
 /* --- petit attendre : boucle vide qui "mange" du temps ---
@@ -163,21 +169,22 @@ int lire_nombre(const char *message, int min, int max)
     return x;
 }
 
-/* --- la simulation : boucle automatique, plus besoin d'appuyer sur Entree --- */
+/* --- la simulation : boucle automatique infinie ---
+   plus besoin d'appuyer sur Entree, plus de limite de generation :
+   ca tourne jusqu'a Ctrl+C */
 void simulation(void)
 {
-    int gen, total;
+    int gen = 0;
     remplir_aleatoire();
     printf("Placement aleatoire : environ 1 cellule sur 4 est vivante.\n");
     placer_forme();
-    total = lire_nombre("Combien de generations voulez-vous ? (1 a 10000) : ", 1, 10000);
-    for (gen = 0; gen <= total; gen++) { /* la loop : on avance tout seul */
+    printf("La simulation tourne en boucle (Ctrl+C pour arreter).\n");
+    while (1) { /* la loop infinie : on avance tout seul */
         afficher(gen);
-        if (gen < total)
-            attendre(); /* petite pause entre 2 generations */
+        attendre(); /* petite pause entre 2 generations */
         generation_suivante();
+        gen++;
     }
-    printf("Simulation terminee apres %d generations.\n", total);
 }
 
 int main(void)
@@ -189,7 +196,7 @@ int main(void)
         printf("Map : %d x %d   Forme : %s\n", n, m, NOMS[forme]);
         printf("1. Choisir la taille de la map\n");
         printf("2. Choisir la forme (5 formes)\n");
-        printf("3. Lancer la simulation (points aleatoires, boucle automatique)\n");
+        printf("3. Lancer la simulation (points aleatoires, boucle infinie, Ctrl+C pour arreter)\n");
         printf("4. Quitter\n");
         choix = lire_nombre("Votre choix : ", 1, 4);
         if (choix == 1) {
