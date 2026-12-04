@@ -1,31 +1,24 @@
-#include <stdio.h> /* la seule bibliotheque utilisee */
+#include <stdio.h>
+#include <stdlib.h> /* autorisee ici : elle fournit rand() et srand() */
 
 /* ============================================================
    JEU DE LA VIE - version simple (niveau debutant)
+   - deux bibliotheques uniquement : stdio.h et stdlib.h
    - la map est un tableau 2D reserve en dur de taille MAX x MAX
-     (pas besoin de malloc : on prend le maximum a la compilation)
-   - l'utilisateur choisit ensuite la taille reelle n x m (n, m <= MAX)
-   - une seule bibliotheque : stdio.h (printf, scanf, getchar, putchar)
+   - l'utilisateur choisit la taille reelle n x m (n, m <= MAX)
+   - les bords sont "relies" (style Pac-Man) : on utilise le modulo,
+     une cellule qui sort par la droite rentre par la gauche, etc.
+   - la simulation tourne en boucle toute seule (pas besoin d'Entree)
    ============================================================ */
 
-#define MAX 100 /* taille maximale de la map */
+#define MAX 100         /* taille maximale de la map */
+#define DELAI 200000000L /* attente entre 2 generations : boucle vide,
+                            augmente DELAI pour ralentir, diminue pour accelerer */
 
-char map[MAX][MAX];   /* la map : 1 = cellule vivante (#), 0 = morte (.) */
+char map[MAX][MAX];   /* la map : 1 = vivante (#), 0 = morte (.) */
 char copie[MAX][MAX]; /* copie servant a calculer la generation suivante */
 int n = 30, m = 30;    /* taille choisie de la map : n lignes, m colonnes */
 int forme = 0;        /* forme choisie : 0 a 4 */
-
-/* --- nombre aleatoire "maison" ---------------------------------
-   rand() est dans stdlib.h qu'on n'a pas le droit d'inclure,
-   donc on fabrique un petit generateur : a chaque appel,
-   "graine" est modifiee et on renvoie un nombre entre 0 et 32767 */
-unsigned long graine = 1;
-
-unsigned long alea(void)
-{
-    graine = graine * 1103515245UL + 12345UL;
-    return (graine >> 16) % 32768;
-}
 
 /* --- les 5 formes, dessinees ligne par ligne : '#' = vivante --- */
 
@@ -58,7 +51,7 @@ const char *canon[]      = { "........................#",
 const char **FORMES[5] = { bloc, clignotant, planeur, pulsar, canon };
 const char  *NOMS[5]   = { "Bloc", "Clignotant", "Planeur", "Pulsar", "Canon a planeurs" };
 
-/* --- affiche la map a l'ecran --- */
+/* --- affiche la map a l'ecran (# = vivante, . = morte) --- */
 void afficher(int generation)
 {
     int i, j, vivantes = 0;
@@ -75,18 +68,26 @@ void afficher(int generation)
     printf("Cellules vivantes : %d\n", vivantes);
 }
 
-/* --- compte les voisins vivants autour de la case (i, j) --- */
+/* --- petit attendre : boucle vide qui "mange" du temps ---
+   (pas de sleep() sans une autre bibliotheque) */
+void attendre(void)
+{
+    volatile long k; /* volatile : empeche le compilateur de supprimer la boucle */
+    for (k = 0; k < DELAI; k++)
+        ;
+}
+
+/* --- compte les 8 voisins de la case (i, j) ---
+   avec le modulo, les bords sont relies : ex. la colonne m-1 a pour
+   voisine la colonne 0 (style Pac-Man) */
 int voisins(int i, int j)
 {
-    int c = 0, di, dj, ni, nj;
+    int c = 0, di, dj;
     for (di = -1; di <= 1; di++)
         for (dj = -1; dj <= 1; dj++) {
             if (di == 0 && dj == 0)
                 continue; /* la case elle-meme ne compte pas */
-            ni = i + di;
-            nj = j + dj;
-            if (ni >= 0 && ni < n && nj >= 0 && nj < m) /* hors de la map = morte */
-                c += map[ni][nj];
+            c += map[(i + di + n) % n][(j + dj + m) % m];
         }
     return c;
 }
@@ -114,7 +115,7 @@ void remplir_aleatoire(void)
     int i, j;
     for (i = 0; i < n; i++)
         for (j = 0; j < m; j++)
-            map[i][j] = (alea() % 4 == 0);
+            map[i][j] = (rand() % 4 == 0); /* rand() vient de stdlib.h */
 }
 
 /* --- place la forme choisie au centre de la map --- */
@@ -162,38 +163,33 @@ int lire_nombre(const char *message, int min, int max)
     return x;
 }
 
-/* --- la simulation : map aleatoire + forme au centre, puis on avance --- */
+/* --- la simulation : boucle automatique, plus besoin d'appuyer sur Entree --- */
 void simulation(void)
 {
-    int gen = 0, c, d;
+    int gen, total;
     remplir_aleatoire();
     printf("Placement aleatoire : environ 1 cellule sur 4 est vivante.\n");
     placer_forme();
-    while (1) {
+    total = lire_nombre("Combien de generations voulez-vous ? (1 a 10000) : ", 1, 10000);
+    for (gen = 0; gen <= total; gen++) { /* la loop : on avance tout seul */
         afficher(gen);
-        printf("\n[Entree] = generation suivante   [q] = arreter\n");
-        c = getchar();
-        while ((d = getchar()) != '\n' && d != EOF)
-            ;
-        if (c == 'q' || c == 'Q' || c == EOF)
-            break;
+        if (gen < total)
+            attendre(); /* petite pause entre 2 generations */
         generation_suivante();
-        gen++;
     }
+    printf("Simulation terminee apres %d generations.\n", total);
 }
 
 int main(void)
 {
     int choix, i;
-    graine = (unsigned long)(size_t)&choix; /* graine différente à chaque exécution */
-    if (graine == 0)
-        graine = 1;
+    srand((unsigned)(size_t)&choix); /* graine de rand() : adresse qui change a chaque execution */
     while (1) {
         printf("\n===== JEU DE LA VIE =====\n");
         printf("Map : %d x %d   Forme : %s\n", n, m, NOMS[forme]);
         printf("1. Choisir la taille de la map\n");
         printf("2. Choisir la forme (5 formes)\n");
-        printf("3. Lancer la simulation (points aleatoires)\n");
+        printf("3. Lancer la simulation (points aleatoires, boucle automatique)\n");
         printf("4. Quitter\n");
         choix = lire_nombre("Votre choix : ", 1, 4);
         if (choix == 1) {
