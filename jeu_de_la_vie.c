@@ -10,8 +10,8 @@
      une cellule qui sort par la droite rentre par la gauche, etc.
    - la simulation tourne en boucle toute seule, sans limite de
      generation (Ctrl+C pour arreter)
-   - le tableau reste fixe a l'ecran : on remonte juste le curseur
-     pour reecrire par-dessus (pas d'effacement, pas de defilement)
+   - affichage simple, sans aucun code special : chaque generation
+     s'imprime sous la precedente (fonctionne partout, y compris CLion)
    ============================================================ */
 
 #define MAX 100         /* taille maximale de la map */
@@ -55,23 +55,21 @@ const char **FORMES[5] = { bloc, clignotant, planeur, pulsar, canon };
 const char  *NOMS[5]   = { "Bloc", "Clignotant", "Planeur", "Pulsar", "Canon a planeurs" };
 
 /* --- affiche la map a l'ecran (# = vivante, . = morte) ---
-   le tableau reste au meme endroit : au lieu d'effacer l'ecran,
-   on remonte le curseur de n+2 lignes et on reecrit par-dessus */
+   aucun code special (\033...) : la grille et le nombre de cellules
+   vivantes s'impriment simplement, generation apres generation */
 void afficher(int generation)
 {
     int i, j, vivantes = 0;
-    if (generation > 0)
-        printf("\033[%dA", n + 2); /* remonte le curseur : meme position, pas de defilement */
-    printf("=== JEU DE LA VIE === generation %d | map %d x %d | forme : %s\033[K\n",
+    printf("=== JEU DE LA VIE === generation %d | map %d x %d | forme : %s\n",
            generation, n, m, NOMS[forme]);
     for (i = 0; i < n; i++) {
         for (j = 0; j < m; j++) {
             putchar(map[i][j] ? '#' : '.');
             vivantes += map[i][j];
         }
-        printf("\033[K\n"); /* \033[K = efface la fin de ligne (simple texte) */
+        putchar('\n');
     }
-    printf("Cellules vivantes : %d\033[K\n", vivantes);
+    printf("Cellules vivantes : %d\n", vivantes);
 }
 
 /* --- petit attendre : boucle vide qui "mange" du temps ---
