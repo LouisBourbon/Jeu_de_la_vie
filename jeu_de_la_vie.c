@@ -10,8 +10,10 @@
      une cellule qui sort par la droite rentre par la gauche, etc.
    - la simulation tourne en boucle toute seule, sans limite de
      generation (Ctrl+C pour arreter)
-   - affichage simple, sans aucun code special : chaque generation
-     s'imprime sous la precedente (fonctionne partout, y compris CLion)
+   - affichage simple, sans aucun code special (fonctionne partout,
+     y compris CLion) : le tableau #/. est affiche UNE SEULE FOIS et
+     reste en place ; ensuite chaque generation n'affiche plus que
+     son numero et le nombre de cellules vivantes
    ============================================================ */
 
 #define MAX 100         /* taille maximale de la map */
@@ -54,22 +56,27 @@ const char *canon[]      = { "........................#",
 const char **FORMES[5] = { bloc, clignotant, planeur, pulsar, canon };
 const char  *NOMS[5]   = { "Bloc", "Clignotant", "Planeur", "Pulsar", "Canon a planeurs" };
 
-/* --- affiche la map a l'ecran (# = vivante, . = morte) ---
-   aucun code special (\033...) : la grille et le nombre de cellules
-   vivantes s'impriment simplement, generation apres generation */
-void afficher(int generation)
+/* --- affiche le tableau (# = vivante, . = morte) ---
+   appelee UNE SEULE FOIS : le tableau reste ensuite fixe a l'ecran,
+   on ne le recree pas a chaque generation */
+void afficher_tableau(void)
 {
-    int i, j, vivantes = 0;
-    printf("=== JEU DE LA VIE === generation %d | map %d x %d | forme : %s\n",
-           generation, n, m, NOMS[forme]);
+    int i, j;
     for (i = 0; i < n; i++) {
-        for (j = 0; j < m; j++) {
+        for (j = 0; j < m; j++)
             putchar(map[i][j] ? '#' : '.');
-            vivantes += map[i][j];
-        }
         putchar('\n');
     }
-    printf("Cellules vivantes : %d\n", vivantes);
+}
+
+/* --- renvoie le nombre de cellules vivantes --- */
+int compter_vivantes(void)
+{
+    int i, j, c = 0;
+    for (i = 0; i < n; i++)
+        for (j = 0; j < m; j++)
+            c += map[i][j];
+    return c;
 }
 
 /* --- petit attendre : boucle vide qui "mange" du temps ---
@@ -177,8 +184,9 @@ void simulation(void)
     printf("Placement aleatoire : environ 1 cellule sur 4 est vivante.\n");
     placer_forme();
     printf("La simulation tourne en boucle (Ctrl+C pour arreter).\n");
+    afficher_tableau(); /* le tableau, une seule fois : il reste fixe */
     while (1) { /* la loop infinie : on avance tout seul */
-        afficher(gen);
+        printf("generation %d | cellules vivantes : %d\n", gen, compter_vivantes());
         attendre(); /* petite pause entre 2 generations */
         generation_suivante();
         gen++;
